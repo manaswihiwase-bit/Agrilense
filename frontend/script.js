@@ -1,225 +1,254 @@
+// ==========================================
+// AGRILENSE - MAIN DASHBOARD JAVASCRIPT
+// ==========================================
+
+const API = "http://127.0.0.1:5000";
+
+const userId = localStorage.getItem("user_id");
+
+
+// ==========================================
+// AUTHENTICATION
+// ==========================================
+
+if (!userId || localStorage.getItem("loggedIn") !== "true") {
+    window.location.href = "login.html";
+}
+
+const logoutBtn = document.getElementById("logoutBtn");
+
+logoutBtn.addEventListener("click", function () {
+
+    localStorage.removeItem("user_id");
+    localStorage.removeItem("loggedIn");
+
+    window.location.href = "login.html";
+
+});
+
+
+// ==========================================
+// IMAGE UPLOAD
+// ==========================================
 
 const imageInput = document.getElementById("imageInput");
 const imagePreview = document.getElementById("imagePreview");
-const analyzebtn = document.getElementById("analyzebtn");
-const resultSection = document.getElementById("resultSection");
-const diseaseresult = document.getElementById("diseaseresult");
-const suggestionrel = document.getElementById("suggestionrel");
-const confidencerel = document.getElementById("confidencerel");
+const analyzeBtn = document.getElementById("analyzebtn");
 const loading = document.getElementById("loading");
-const resetbtn = document.getElementById("resetbtn");
-const fileInput = document.getElementById("imageInput");
+
+const resultSection = document.getElementById("resultSection");
+
+const diseaseResult = document.getElementById("diseaseresult");
+const suggestionResult = document.getElementById("suggestionrel");
+const confidenceResult = document.getElementById("confidencerel");
+const confidenceBar = document.getElementById("confidenceBar");
+
+const resetBtn = document.getElementById("resetbtn");
+
 
 imageInput.addEventListener("change", function () {
-    //image select hone ke baad ka code
+
     const file = imageInput.files[0];
-    const imageURL = URL.createObjectURL(file);
-    imagePreview.src = imageURL;
-    imagePreview.style.display = "block";
-    document.querySelector(".uploadbox h3").textContent = file.name;
 
-});
-analyzebtn.addEventListener("click", function () {
+    if (!file) return;
 
-    if (!imageInput.files[0]) {
-        alert("Please upload a crop image first");
+    if (!file.type.startsWith("image/")) {
+        alert("Please select a valid image.");
+        imageInput.value = "";
         return;
     }
+
+    imagePreview.src = URL.createObjectURL(file);
+    imagePreview.style.display = "block";
+
+    document.querySelector(".uploadbox h3").textContent = file.name;
+
+    resultSection.style.display = "none";
+
+});
+
+
+// ==========================================
+// CROP IMAGE ANALYSIS
+// ==========================================
+
+analyzeBtn.addEventListener("click", async function () {
+
     const file = imageInput.files[0];
 
-    loading.style.display = "block";
-    analyzebtn.textContent = "Analyzing...";
-    analyzebtn.disabled = true;
+    if (!file) {
+        alert("Please upload a crop image first.");
+        return;
+    }
+
+    if (!userId) {
+        alert("Please login again.");
+        window.location.href = "login.html";
+        return;
+    }
 
     const formData = new FormData();
 
     formData.append("image", file);
-
-    const userId = localStorage.getItem("user_id");
     formData.append("user_id", userId);
 
-    fetch("http://localhost:5000/analyze", {
-        method: "POST",
-        body: formData
-    })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error("Analysis failed");
-            }
+    loading.style.display = "block";
 
-            return response.json();
-        })
-        .then(data => {
+    analyzeBtn.textContent = "Analyzing...";
+    analyzeBtn.disabled = true;
 
-            console.log("AI RESULT:", data);
+    try {
 
-            // Show disease
-            diseaseresult.textContent = data.disease;
-
-            // Show recommendation
-            suggestionrel.textContent = data.suggestion;
-
-            // Show confidence
-            confidencerel.textContent = data.confidence;
-
-            // Set confidence bar
-            confidenceBar.style.width = data.confidence;
-
-            // Show result section
-            resultSection.style.display = "block";
-
-            // Stop loading
-            loading.style.display = "none";
-
-            // Reset button
-            analyzebtn.textContent = "Analyze Crop";
-            analyzebtn.disabled = false;
-
-            // Scroll to result
-            resultSection.scrollIntoView({
-                behavior: "smooth",
-                block: "start"
-            });
-
-            // Refresh history
-            loadHistory();
-
-            // Refresh dashboard stats
-            loadDashboardStats();
-
-        })
-        .catch(error => {
-
-            console.error("Analysis Error:", error);
-
-            loading.style.display = "none";
-
-            analyzebtn.textContent = "Analyze Crop";
-            analyzebtn.disabled = false;
-
-            alert("Something went wrong!");
+        const response = await fetch(`${API}/analyze`, {
+            method: "POST",
+            body: formData
         });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || data.message || "Analysis failed.");
+        }
+
+        console.log("AI RESULT:", data);
+
+        diseaseResult.textContent = data.disease;
+        suggestionResult.textContent = data.suggestion;
+        confidenceResult.textContent = data.confidence;
+
+        confidenceBar.style.width = data.confidence;
+
+        resultSection.style.display = "block";
+
+        resultSection.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+        await loadHistory();
+        await loadDashboardStats();
+        await loadDiseaseChart();
+
+    } catch (error) {
+
+        console.error("Analysis Error:", error);
+
+        alert(error.message || "Something went wrong.");
+
+    } finally {
+
+        loading.style.display = "none";
+
+        analyzeBtn.textContent = "Analyze Crop";
+        analyzeBtn.disabled = false;
+
+    }
+
 });
 
-resetbtn.addEventListener("click", function () {
+
+// ==========================================
+// RESET ANALYSIS
+// ==========================================
+
+resetBtn.addEventListener("click", function () {
+
     resultSection.style.display = "none";
+
     imagePreview.src = "";
     imagePreview.style.display = "none";
+
     imageInput.value = "";
-    document.querySelector(".uploadbox h3").textContent = "upload crop image";
+
+    document.querySelector(".uploadbox h3").textContent =
+        "Upload Crop Image";
+
+    confidenceBar.style.width = "0%";
+
 });
 
-async function loadHistory() {
 
-    const response = await fetch("http://127.0.0.1:5000/history");
-    const data = await response.json();
-
-    const container = document.getElementById("historyContainer");
-
-    container.innerHTML = "";
-
-    data.forEach(item => {
-
-        container.innerHTML += `
-        <div class="history-card">
-            <h3>${item.disease}</h3>
-            <p><strong>Confidence:</strong> ${item.confidence}</p>
-            <p>${item.suggestion}</p>
-            <small>${item.time}</small>
-        </div>
-    `;
-
-    });
-
-}
-const logoutBtn = document.getElementById("logoutBtn");
-
-if (logoutBtn) {
-    logoutBtn.addEventListener("click", function () {
-        localStorage.removeItem("loggedIn");
-        window.location.href = "login.html";
-    });
-}
-
-loadHistory();
+// ==========================================
+// PREDICTION HISTORY
+// ==========================================
 
 async function loadHistory() {
 
     try {
 
-        const userId = localStorage.getItem("user_id");
-
         const response = await fetch(
-            `http://127.0.0.1:5000/history?user_id=${userId}`
+            `${API}/history?user_id=${encodeURIComponent(userId)}`
         );
 
         if (!response.ok) {
-            throw new Error("Failed to load history");
+            throw new Error("Failed to load prediction history.");
         }
 
-        const data = await response.json();
+        const history = await response.json();
 
         const container = document.getElementById("historyContainer");
 
-        container.innerHTML = "";
+        container.replaceChildren();
 
-        if (data.length === 0) {
+        if (history.length === 0) {
 
-            container.innerHTML = `
-                <div class="empty-history">
-                    <div>📜</div>
-                    <h3>No predictions yet</h3>
-                    <p>Your crop analysis history will appear here.</p>
-                </div>
+            const emptyMessage = document.createElement("div");
+
+            emptyMessage.className = "empty-history";
+
+            emptyMessage.innerHTML = `
+                <div>📜</div>
+                <h3>No predictions yet</h3>
+                <p>Your crop analysis history will appear here.</p>
             `;
+
+            container.appendChild(emptyMessage);
 
             return;
+
         }
 
-        data.forEach(item => {
+        history.forEach(item => {
 
-            const isHealthy =
-                item.disease.toLowerCase().includes("healthy");
+            const isHealthy = item.disease.toLowerCase().includes("healthy");
 
-            const statusClass = isHealthy ? "healthy" : "diseased";
+            const historyItem = document.createElement("div");
 
-            const statusIcon = isHealthy ? "🌱" : "⚠️";
+            historyItem.className =
+                `history-item ${isHealthy ? "healthy" : "diseased"}`;
 
-            container.innerHTML += `
+            const icon = document.createElement("div");
+            icon.className = "history-icon";
+            icon.textContent = isHealthy ? "🌱" : "⚠️";
 
-                <div class="history-item ${statusClass}">
+            const info = document.createElement("div");
+            info.className = "history-info";
 
-                    <div class="history-icon">
-                        ${statusIcon}
-                    </div>
+            const title = document.createElement("h3");
+            title.textContent = item.disease;
 
-                    <div class="history-info">
+            const suggestion = document.createElement("p");
+            suggestion.textContent = item.suggestion;
 
-                        <h3>${item.disease}</h3>
+            const time = document.createElement("small");
+            time.textContent = `🕒 ${item.time}`;
 
-                        <p>
-                            ${item.suggestion}
-                        </p>
+            info.append(title, suggestion, time);
 
-                        <small>
-                            🕒 ${item.time}
-                        </small>
+            const confidence = document.createElement("div");
+            confidence.className = "history-confidence";
 
-                    </div>
+            const confidenceLabel = document.createElement("span");
+            confidenceLabel.textContent = "Confidence";
 
-                    <div class="history-confidence">
+            const confidenceValue = document.createElement("strong");
+            confidenceValue.textContent = item.confidence;
 
-                        <span>Confidence</span>
+            confidence.append(confidenceLabel, confidenceValue);
 
-                        <strong>
-                            ${item.confidence}
-                        </strong>
+            historyItem.append(icon, info, confidence);
 
-                    </div>
-
-                </div>
-
-            `;
+            container.appendChild(historyItem);
 
         });
 
@@ -228,22 +257,24 @@ async function loadHistory() {
         console.error("History Error:", error);
 
     }
-}
-loadHistory();
 
+}
+
+
+// ==========================================
+// DASHBOARD STATISTICS
+// ==========================================
 
 async function loadDashboardStats() {
 
     try {
 
-        const userId = localStorage.getItem("user_id");
-
         const response = await fetch(
-            `http://127.0.0.1:5000/history?user_id=${userId}`
+            `${API}/history?user_id=${encodeURIComponent(userId)}`
         );
 
         if (!response.ok) {
-            throw new Error("Failed to fetch history");
+            throw new Error("Failed to fetch dashboard statistics.");
         }
 
         const history = await response.json();
@@ -260,15 +291,13 @@ async function loadDashboardStats() {
 
         if (total > 0) {
 
-            const confidenceValues = history.map(item =>
+            const values = history.map(item =>
                 parseFloat(item.confidence)
             );
 
             averageConfidence =
-                confidenceValues.reduce(
-                    (sum, value) => sum + value,
-                    0
-                ) / total;
+                values.reduce((sum, value) => sum + value, 0) / total;
+
         }
 
         document.getElementById("totalPredictions").textContent = total;
@@ -282,114 +311,29 @@ async function loadDashboardStats() {
 
     } catch (error) {
 
-        console.error("Dashboard stats error:", error);
+        console.error("Dashboard Stats Error:", error);
 
     }
+
 }
 
-loadDashboardStats();
 
-const chatbotCard = document.getElementById("chatbotCard");
-const chatbotContainer = document.getElementById("chatbotContainer");
-const closeChatbot = document.getElementById("closeChatbot");
+// ==========================================
+// DISEASE ANALYTICS CHART
+// ==========================================
 
-chatbotCard.addEventListener("click", function () {
-    chatbotContainer.style.display = "block";
-});
-
-closeChatbot.addEventListener("click", function () {
-    chatbotContainer.style.display = "none";
-});
-
-document.addEventListener("DOMContentLoaded", function () {
-
-    const chatbotCard = document.getElementById("chatbotCard");
-    const chatbotContainer = document.getElementById("chatbotContainer");
-    const closeChatbot = document.getElementById("closeChatbot");
-
-    const sendChatbotMessage = document.getElementById("sendChatbotMessage");
-    const chatbotInput = document.getElementById("chatbotInput");
-    const chatbotMessages = document.getElementById("chatbotMessages");
-
-
-    // Open chatbot
-    chatbotCard.addEventListener("click", function () {
-        chatbotContainer.style.display = "block";
-    });
-
-
-    // Close chatbot
-    closeChatbot.addEventListener("click", function () {
-        chatbotContainer.style.display = "none";
-    });
-
-
-    // Send message
-    sendChatbotMessage.addEventListener("click", async function () {
-
-        const message = chatbotInput.value.trim();
-
-        if (!message) return;
-
-        chatbotMessages.innerHTML += `
-            <div class="user-message">
-                ${message}
-            </div>
-        `;
-
-        chatbotInput.value = "";
-
-
-        try {
-
-            const response = await fetch("http://127.0.0.1:5000/chat", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    message: message
-                })
-            });
-
-
-            const data = await response.json();
-
-
-            chatbotMessages.innerHTML += `
-                <div class="bot-message">
-                    ${data.response}
-                </div>
-            `;
-
-
-        } catch (error) {
-
-            console.error("Chatbot error:", error);
-
-            chatbotMessages.innerHTML += `
-                <div class="bot-message">
-                    Sorry, I couldn't connect to the server.
-                </div>
-            `;
-        }
-
-    });
-
-});
+let diseaseChartInstance = null;
 
 async function loadDiseaseChart() {
 
     try {
-        const userId = localStorage.getItem("user_id");
 
         const response = await fetch(
-            `http://127.0.0.1:5000/history?user_id=${userId}`
+            `${API}/history?user_id=${encodeURIComponent(userId)}`
         );
 
-
         if (!response.ok) {
-            throw new Error("Failed to fetch history");
+            throw new Error("Failed to load disease analytics.");
         }
 
         const history = await response.json();
@@ -400,11 +344,8 @@ async function loadDiseaseChart() {
 
             const disease = item.disease;
 
-            if (diseaseCounts[disease]) {
-                diseaseCounts[disease]++;
-            } else {
-                diseaseCounts[disease] = 1;
-            }
+            diseaseCounts[disease] =
+                (diseaseCounts[disease] || 0) + 1;
 
         });
 
@@ -413,11 +354,13 @@ async function loadDiseaseChart() {
 
         const chartCanvas = document.getElementById("diseaseChart");
 
-        if (!chartCanvas) {
-            return;
+        if (!chartCanvas) return;
+
+        if (diseaseChartInstance) {
+            diseaseChartInstance.destroy();
         }
 
-        new Chart(chartCanvas, {
+        diseaseChartInstance = new Chart(chartCanvas, {
 
             type: "doughnut",
 
@@ -431,8 +374,8 @@ async function loadDiseaseChart() {
             },
 
             options: {
-                responsive: true,
 
+                responsive: true,
                 maintainAspectRatio: false,
 
                 plugins: {
@@ -440,51 +383,61 @@ async function loadDiseaseChart() {
                         position: "bottom"
                     }
                 }
+
             }
 
         });
 
     } catch (error) {
 
-        console.error("Disease chart error:", error);
+        console.error("Disease Chart Error:", error);
 
     }
+
 }
 
-loadDiseaseChart();
+
+// ==========================================
+// WEATHER INTEGRATION
+// ==========================================
 
 async function loadWeather() {
 
-    try {
+    const condition = document.getElementById("weatherCondition");
+    const location = document.getElementById("weatherLocation");
 
-        if (!navigator.geolocation) {
-            throw new Error("Geolocation is not supported");
-        }
+    if (!navigator.geolocation) {
 
-        navigator.geolocation.getCurrentPosition(
-            async function (position) {
+        condition.textContent = "Geolocation not supported";
+        return;
+
+    }
+
+    navigator.geolocation.getCurrentPosition(
+
+        async function (position) {
+
+            try {
 
                 const latitude = position.coords.latitude;
                 const longitude = position.coords.longitude;
 
                 const response = await fetch(
-                    `http://127.0.0.1:5000/weather?latitude=${latitude}&longitude=${longitude}`
+                    `${API}/weather?latitude=${latitude}&longitude=${longitude}`
                 );
 
                 if (!response.ok) {
-                    throw new Error("Weather request failed");
+                    throw new Error("Weather request failed.");
                 }
 
                 const data = await response.json();
 
-                document.getElementById("weatherLocation").textContent =
-                    "Current location";
+                location.textContent = "Current location";
 
                 document.getElementById("temperature").textContent =
                     data.temperature + "°C";
 
-                document.getElementById("weatherCondition").textContent =
-                    data.condition;
+                condition.textContent = data.condition;
 
                 document.getElementById("humidity").textContent =
                     data.humidity + "%";
@@ -498,34 +451,178 @@ async function loadWeather() {
                 document.getElementById("weatherIcon").textContent =
                     data.icon;
 
-            },
-            function (error) {
+            } catch (error) {
 
-                console.error("Location Error:", error);
+                console.error("Weather Error:", error);
 
-                document.getElementById("weatherCondition").textContent =
-                    "Location permission required";
+                condition.textContent = "Weather unavailable";
 
             }
-        );
+
+        },
+
+        function (error) {
+
+            console.error("Location Error:", error);
+
+            location.textContent = "Location unavailable";
+
+            condition.textContent = "Allow location permission";
+
+        }
+
+    );
+
+}
+
+
+// ==========================================
+// AI FARMING ASSISTANT
+// ==========================================
+
+const chatbotCard = document.getElementById("chatbotCard");
+
+const closeChatbot = document.getElementById("closeChatbot");
+
+const chatbotInput = document.getElementById("chatbotInput");
+
+const sendChatbotMessage =
+    document.getElementById("sendChatbotMessage");
+
+const chatbotMessages =
+    document.getElementById("chatbotMessages");
+
+const assistantLink = document.querySelector(
+    '.sidebar-nav a[href="#chatbotCard"]'
+);
+
+
+function openChatbot() {
+
+    chatbotCard.style.display = "block";
+
+    chatbotCard.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+    });
+
+    chatbotInput.focus();
+
+}
+
+
+if (assistantLink) {
+
+    assistantLink.addEventListener("click", function (event) {
+
+        event.preventDefault();
+
+        openChatbot();
+
+    });
+
+}
+
+
+closeChatbot.addEventListener("click", function () {
+
+    chatbotCard.style.display = "none";
+
+});
+
+
+function addChatMessage(message, className) {
+
+    const messageElement = document.createElement("div");
+
+    messageElement.className = className;
+
+    messageElement.textContent = message;
+
+    chatbotMessages.appendChild(messageElement);
+
+    chatbotMessages.scrollTop = chatbotMessages.scrollHeight;
+
+}
+
+
+async function sendMessage() {
+
+    const message = chatbotInput.value.trim();
+
+    if (!message) return;
+
+    addChatMessage(message, "user-message");
+
+    chatbotInput.value = "";
+
+    sendChatbotMessage.disabled = true;
+
+    try {
+
+        const response = await fetch(`${API}/chat`, {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                message: message
+            })
+
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.response || "Assistant unavailable.");
+        }
+
+        addChatMessage(data.response, "bot-message");
 
     } catch (error) {
 
-        console.error("Weather Error:", error);
+        console.error("Chatbot Error:", error);
 
-        document.getElementById("weatherCondition").textContent =
-            "Weather unavailable";
+        addChatMessage(
+            error.message || "Unable to connect to the assistant.",
+            "bot-message"
+        );
+
+    } finally {
+
+        sendChatbotMessage.disabled = false;
+
     }
+
 }
 
-loadWeather();
 
-// ================= CAMERA SCANNER =================
+sendChatbotMessage.addEventListener("click", sendMessage);
+
+chatbotInput.addEventListener("keydown", function (event) {
+
+    if (event.key === "Enter") {
+        sendMessage();
+    }
+
+});
+
+
+// ==========================================
+// CAMERA SCANNER
+// ==========================================
 
 const cameraBtn = document.getElementById("cameraBtn");
+
 const cameraContainer = document.getElementById("cameraContainer");
+
 const cameraVideo = document.getElementById("cameraVideo");
+
 const captureBtn = document.getElementById("captureBtn");
+
 const cameraCanvas = document.getElementById("cameraCanvas");
 
 let cameraStream = null;
@@ -535,11 +632,18 @@ cameraBtn.addEventListener("click", async function () {
 
     try {
 
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error("Camera access is not supported by this browser.");
+        }
+
         cameraStream = await navigator.mediaDevices.getUserMedia({
+
             video: {
                 facingMode: "environment"
             },
+
             audio: false
+
         });
 
         cameraVideo.srcObject = cameraStream;
@@ -552,18 +656,40 @@ cameraBtn.addEventListener("click", async function () {
 
         console.error("Camera Error:", error);
 
-        alert("Unable to access camera. Please allow camera permission.");
+        alert(error.message || "Unable to access camera.");
 
     }
 
 });
 
 
+function stopCamera() {
+
+    if (cameraStream) {
+
+        cameraStream.getTracks().forEach(track => track.stop());
+
+        cameraStream = null;
+
+    }
+
+    cameraVideo.srcObject = null;
+
+    cameraContainer.style.display = "none";
+
+    cameraBtn.textContent = "📷 Open Camera";
+
+}
+
+
 captureBtn.addEventListener("click", function () {
 
     if (!cameraStream) {
+
         alert("Please open the camera first.");
+
         return;
+
     }
 
     const context = cameraCanvas.getContext("2d");
@@ -581,6 +707,14 @@ captureBtn.addEventListener("click", function () {
 
     cameraCanvas.toBlob(function (blob) {
 
+        if (!blob) {
+
+            alert("Unable to capture image.");
+
+            return;
+
+        }
+
         const file = new File(
             [blob],
             "camera-capture.jpg",
@@ -589,15 +723,14 @@ captureBtn.addEventListener("click", function () {
             }
         );
 
-        // Put captured image into the existing file input
         const dataTransfer = new DataTransfer();
 
         dataTransfer.items.add(file);
 
         imageInput.files = dataTransfer.files;
 
-        // Show captured image
         imagePreview.src = URL.createObjectURL(file);
+
         imagePreview.style.display = "block";
 
         document.querySelector(".uploadbox h3").textContent =
@@ -605,20 +738,13 @@ captureBtn.addEventListener("click", function () {
 
         resultSection.style.display = "none";
 
-        analyzebtn.disabled = false;
-        analyzebtn.textContent = "Analyze Crop";
+        analyzeBtn.disabled = false;
 
-        // Stop camera
-        cameraStream.getTracks().forEach(track => track.stop());
+        analyzeBtn.textContent = "Analyze Crop";
 
-        cameraStream = null;
+        stopCamera();
 
-        cameraContainer.style.display = "none";
-
-        cameraBtn.textContent = "📷 Open Camera";
-
-        // Scroll to analyze button
-        analyzebtn.scrollIntoView({
+        analyzeBtn.scrollIntoView({
             behavior: "smooth",
             block: "center"
         });
@@ -626,3 +752,16 @@ captureBtn.addEventListener("click", function () {
     }, "image/jpeg");
 
 });
+
+
+// ==========================================
+// INITIALIZE DASHBOARD
+// ==========================================
+
+loadHistory();
+
+loadDashboardStats();
+
+loadDiseaseChart();
+
+loadWeather();

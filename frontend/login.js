@@ -29,6 +29,7 @@ document.getElementById("loginBtn").addEventListener("click", async function () 
         if (response.ok) {
 
             localStorage.setItem("user_id", data.user_id);
+            localStorage.setItem("loggedIn", "true");
 
             alert("Login successful!");
 

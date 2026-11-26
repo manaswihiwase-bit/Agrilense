@@ -4,7 +4,7 @@ import sys
 import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from ai_model.predict import predict_disease
-from database import init_db, save_prediction, get_predictions, save_user, login_user
+from backend.database import init_db, save_prediction, get_predictions, save_user, login_user
 from werkzeug.security import generate_password_hash, check_password_hash
 import json
 from urllib.request import urlopen
@@ -16,7 +16,7 @@ api_key = os.environ.get("OPENAI_API_KEY")
 
 print("API KEY LOADED:", bool(api_key))
 
-client = OpenAI(api_key=api_key)
+client = OpenAI(api_key=api_key) if api_key else None
 CORS(app)
 init_db()
 
@@ -191,10 +191,13 @@ def login():
 
 @app.route("/chat", methods=["POST"])
 def chat():
-
     try:
-        data = request.get_json()
+        if client is None:
+            return jsonify({
+                "response": "AI farming assistant is currently unavailable. Please configure the OpenAI API key."
+            }), 503
 
+        data = request.get_json()
         message = data.get("message", "").strip()
 
         if not message:
@@ -203,40 +206,37 @@ def chat():
             }), 400
 
         response = client.responses.create(
-           model="gpt-5-mini",
-           input=f"""
-You are Agrilense AI, a helpful farming assistant.
+            model="gpt-5-mini",
+            input=f"""
+        You are Agrilense AI, a helpful farming assistant.
 
-The user asks:
-{message}
+        The user asks:
+        {message}
 
-Give a concise and practical answer.
-Focus on crop diseases, fertilizers, irrigation,
-soil, weather-related farming advice, and general agriculture.
+        Give a concise and practical answer.
+        Focus on crop diseases, fertilizers, irrigation,
+        soil, weather-related farming advice, and general agriculture.
 
-If the user needs a crop diagnosis, recommend using
-Agrilense's image analysis feature instead of claiming
-a certain diagnosis from text alone.
-"""
-)
+        If the user needs a crop diagnosis, recommend using
+        Agrilense's image analysis feature instead of claiming
+        a certain diagnosis from text alone.
+    """
+        )
+
         return jsonify({
             "response": response.output_text
         })
 
     except Exception as e:
-
         print("Chat Error:", e)
 
         return jsonify({
             "response": "Sorry, something went wrong."
         }), 500
 
+
 if __name__ == "__main__":
     app.run(debug=True)
-    
-     
-    
-
 
 
 
