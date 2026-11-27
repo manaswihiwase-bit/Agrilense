@@ -4,8 +4,18 @@ from PIL import Image
 import os
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "agrilense_model.keras")
-model = tf.keras.models.load_model(MODEL_PATH)
+model = None
 
+def get_model():
+    global model
+
+    if model is None:
+        model = tf.keras.models.load_model(
+            MODEL_PATH,
+            compile=False
+        )
+
+    return model
 classes = [
     "Potato___Early_blight",
     "Potato___Late_blight",
@@ -31,7 +41,7 @@ def predict_disease(image_file):
     img_array = np.array(img) / 255.0
     img_array = np.expand_dims(img_array, axis=0)
 
-    prediction = model.predict(img_array)
+    prediction = get_model().predict(img_array)
 
     index = np.argmax(prediction)
     confidence = float(np.max(prediction) * 100)
