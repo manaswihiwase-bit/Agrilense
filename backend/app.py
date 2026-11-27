@@ -148,15 +148,14 @@ def weather():
             "icon": icon
         })
 
-        except Exception as e:
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
 
-            import traceback
-            traceback.print_exc()
-
-            return jsonify({
+        return jsonify({
                 "message": "Unable to fetch weather",
                 "error": str(e)
-            }), 500
+        }), 500
 
     
 
