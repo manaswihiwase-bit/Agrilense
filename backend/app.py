@@ -89,7 +89,8 @@ def weather():
         params = urlencode({
             "latitude": latitude,
             "longitude": longitude,
-            "current": "temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,wind_speed_10m",
+            "current": "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+            "hourly": "precipitation_probability",
             "timezone": "auto",
             "temperature_unit": "celsius",
             "wind_speed_unit": "kmh"
@@ -101,6 +102,14 @@ def weather():
             weather_data = json.loads(response.read().decode())
 
         current = weather_data["current"]
+        hourly = weather_data.get("hourly", {})
+        times = hourly.get("time", [])
+        rain_values = hourly.get("precipitation_probability", [])
+
+        rain_chance = 0
+
+        if current["time"] in times:
+           rain_chance = rain_values[times.index(current["time"])]
 
         weather_code = current["weather_code"]
 
@@ -134,7 +143,7 @@ def weather():
             "temperature": current["temperature_2m"],
             "condition": condition,
             "humidity": current["relative_humidity_2m"],
-            "rainChance": current.get("precipitation_probability", 0),
+            "rainChance": rain_chance,
             "windSpeed": current["wind_speed_10m"],
             "icon": icon
         })
