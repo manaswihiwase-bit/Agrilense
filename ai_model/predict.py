@@ -1,4 +1,4 @@
-import tensorflow as tf
+
 import numpy as np
 from PIL import Image
 import os
@@ -6,14 +6,20 @@ import os
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "agrilense_model.keras")
 model = None
 
+model = None
+
 def get_model():
     global model
 
     if model is None:
+        import tensorflow as tf
+
         model = tf.keras.models.load_model(
             MODEL_PATH,
             compile=False
         )
+
+    return model
 
     return model
 classes = [
