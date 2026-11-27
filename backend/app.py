@@ -9,6 +9,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import json
 from urllib.request import urlopen
 from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 from openai import OpenAI
 
 app = Flask(__name__)
@@ -98,9 +99,13 @@ def weather():
 
         url = "https://api.open-meteo.com/v1/forecast?" + params
 
-        with urlopen(url, timeout=10) as response:
-            weather_data = json.loads(response.read().decode())
+        req = Request(
+            url,
+            headers={"User-Agent": "Agrilense/1.0"}
+        )
 
+        with urlopen(req, timeout=15) as response:
+            weather_data = json.loads(response.read().decode())
         current = weather_data["current"]
         hourly = weather_data.get("hourly", {})
         times = hourly.get("time", [])
