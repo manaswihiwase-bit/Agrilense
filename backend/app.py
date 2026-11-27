@@ -23,35 +23,43 @@ init_db()
 
 @app.route("/analyze", methods=["POST"])
 def analyze():
+    try:
+        print("ANALYZE ROUTE HIT")
 
-    if "image" not in request.files:
-        return jsonify({
-            "disease": "No image received",
-            "suggestion": "Please upload a crop image",
-            "confidence": "0%"
-        }), 400
+        if "image" not in request.files:
+            return jsonify({
+                "disease": "No image received",
+                "suggestion": "Please upload a crop image",
+                "confidence": "0%"
+            }), 400
 
-    image = request.files["image"]
+        image = request.files["image"]
+        print("IMAGE RECEIVED:", image.filename)
 
-    result = predict_disease(image)
+        print("STARTING PREDICTION")
+        result = predict_disease(image)
+        print("PREDICTION RESULT:", result)
 
-    user_id = request.form.get("user_id")
+        user_id = request.form.get("user_id")
 
-    if not user_id:
-        return jsonify({
-            "message": "User ID required"
-        }), 400
+        if not user_id:
+            return jsonify({"message": "User ID required"}), 400
 
-    save_prediction(
-        user_id,
-        result["disease"],
-        result["suggestion"],
-        result["confidence"]
-    )
+        print("SAVING PREDICTION")
+        save_prediction(
+            user_id,
+            result["disease"],
+            result["suggestion"],
+            result["confidence"]
+        )
 
-    return jsonify(result)
+        print("PREDICTION SAVED")
+        return jsonify(result)
 
-
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
 
 @app.route("/history", methods=["GET"])
 def history():
