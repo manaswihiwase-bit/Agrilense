@@ -148,13 +148,17 @@ def weather():
             "icon": icon
         })
 
-    except Exception as e:
+        except Exception as e:
 
-        print("Weather Error:", e)
+            import traceback
+            traceback.print_exc()
 
-        return jsonify({
-            "message": "Unable to fetch weather"
-        }), 500
+            return jsonify({
+                "message": "Unable to fetch weather",
+                "error": str(e)
+            }), 500
+
+    
 
 @app.route("/signup", methods=["POST"])
 def signup():
